@@ -2,7 +2,9 @@
 """Fetch every top-level comment of a YouTube video into a CSV file.
 
 Usage:
-    python3 fetch_comments.py <youtube-url-or-video-id> [output.csv]
+    python3 fetch_comments.py <youtube-url-or-video-id> [output.csv] [max-comments]
+
+max-comments defaults to 1000 (newest first); 0 means no limit.
 
 The API key is read from the YT_API_KEY environment variable. In the cloud
 session the proxy injects the key into the X-Goog-Api-Key header, so the
@@ -30,7 +32,8 @@ def video_id(value: str) -> str:
     sys.exit(f"Could not find a video id in: {value}")
 
 
-def fetch(vid: str):
+def fetch(vid: str, limit: int = 0):
+    count = 0
     headers = {"X-Goog-Api-Key": os.environ.get("YT_API_KEY", "placeholder")}
     params = {
         "part": "snippet,replies",
@@ -48,6 +51,7 @@ def fetch(vid: str):
             top = item["snippet"]["topLevelComment"]
             s = top["snippet"]
             replies = item.get("replies", {}).get("comments", [])
+            count += 1
             yield {
                 "comment_id": top["id"],
                 "author": s.get("authorDisplayName", ""),
@@ -65,7 +69,7 @@ def fetch(vid: str):
                 "approved": "",
             }
         token = data.get("nextPageToken")
-        if not token:
+        if not token or (limit and count >= limit):
             break
         params["pageToken"] = token
 
@@ -75,7 +79,8 @@ def main():
         sys.exit(__doc__)
     vid = video_id(sys.argv[1])
     out = sys.argv[2] if len(sys.argv) > 2 else f"comments_{vid}.csv"
-    rows = list(fetch(vid))
+    limit = int(sys.argv[3]) if len(sys.argv) > 3 else 1000
+    rows = list(fetch(vid, limit))[: limit or None]
     fields = ["comment_id", "author", "text", "likes", "published",
               "reply_count", "existing_replies", "language", "type",
               "reply", "approved"]
