@@ -1,2 +1,4 @@
 youtube-replies/*.csv
 __pycache__/
+youtube-replies/token.json
+youtube-replies/client_secret.json
